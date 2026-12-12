@@ -103,7 +103,7 @@ real local processes and talk to them over real HTTP — see
 [`docs/DEMO.md`](docs/DEMO.md) for exactly what happens and sample
 output.
 
-## MOCK PAYMENT DEMO
+## Mock payment demo
 
 Real HTTP, real policy/ledger/routing logic — settlement is simulated by
 an in-memory mock facilitator. **No blockchain transaction of any kind
@@ -136,69 +136,18 @@ Allocated $1.000000   Spent $0.015000   Reserved $0.000000   Available $0.985000
 `PAYMENT MODE: MOCK` is printed on every run of this command — never
 mistake it for an on-chain settlement.
 
-## REAL BASE TESTNET x402 DEMO
+## Real Base Sepolia testnet run
 
-Separate from the mock demo above, and never conflated with it. Uses the
-actual Base Sepolia testnet and a real x402 facilitator; moves worthless
-testnet USDC, never mainnet funds.
+Separate from the mock demo above. Uses the Base Sepolia testnet and a
+real x402 facilitator; moves worthless testnet USDC, never mainnet funds.
 
-**Current status: completed.** On 2026-09-26 one real payment was settled
-on Base Sepolia through the **full** Treasury path — `POST
-/payments/intents` → policy evaluation → atomic budget reservation →
-`RealX402Adapter` → real `402` + `PAYMENT-REQUIRED` from a genuinely
-x402-protected provider (`apps/demo-provider-a/src/real-server.ts`) →
-EIP-3009 signature → the public `https://x402.org/facilitator` verifies and
-settles on-chain → reservation capture and ledger entries. Nothing was
-sent around Treasury and no hash is invented: the hash below is read from
-the facilitator's `PAYMENT-RESPONSE` header and independently looked up on
-the chain.
-
-| Field                       | Value                                                                                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Transaction hash**        | `0x1b5636aa3c8cecbac39851ce9bb71f2d116f15da992a4997fe6bfeb7c4e3a560`                                                                                    |
-| **Explorer**                | [sepolia.basescan.org/tx/0x1b5636aa…e3a560](https://sepolia.basescan.org/tx/0x1b5636aa3c8cecbac39851ce9bb71f2d116f15da992a4997fe6bfeb7c4e3a560)         |
-| Network                     | Base Sepolia (`eip155:84532`), chain ID 84532 — testnet only                                                                                            |
-| Result on-chain             | `status 0x1` (Success), block 47322846, **2026-09-26 09:13:00 UTC**                                                                                     |
-| Amount                      | **$0.001000 USDC** (1000 minor units, 6 decimals), `exact` scheme (EIP-3009 `transferWithAuthorization`)                                                |
-| Payer / payTo               | both `0xa89C5fB293ade8a170735d16E6A31427375B0470` (a throwaway testnet key; the payment is a self-transfer, so the wallet's USDC stays at 20.000000)    |
-| Settled by                  | `0xd407e409E34E0b9afb99EcCeb609bDbcD5e7f1bf` — the x402.org facilitator's address (as advertised by its `/supported`); it broadcast the tx and paid gas |
-| **Session balance before**  | allocated $0.050000 · spent $0.000000 · reserved $0.000000 · **available $0.050000**                                                                    |
-| **Session balance after**   | allocated $0.050000 · spent **$0.001000** · reserved $0.000000 · **available $0.049000**                                                                |
-| Payment intent              | `45ab3f67-3e3d-4643-b873-cb79b90d3bc0`: `CREATED → POLICY_EVALUATING → APPROVED → RESERVED → PAYMENT_PREPARED → VERIFYING → SETTLING → SETTLED`         |
-| Treasury timestamps (local) | payment requested 2026-09-26T09:12:55.279Z · intent `SETTLED` 2026-09-26T09:12:56.794Z                                                                  |
-
-Policy checks that passed before any money moved: `SESSION_BUDGET_LIMIT`,
-`PER_TRANSACTION_LIMIT` ($0.01 cap), `PROVIDER_ALLOWLIST`. On BaseScan the
-transaction shows a single ERC-20 transfer of 0.001 USDC (`Transfer` +
-`AuthorizationUsed` logs) on the USDC contract
-`0x036CbD53842c5426634e7929541eC2318f3dCF7e`.
-
-The Treasury-side values above (balances, intent states, timestamps) were
-copied from the API responses captured at run time; the local dev
-database that held those rows was later reset, so only the on-chain
-transaction is independently re-checkable — the row-level ledger entries
-are not. The two clocks (local vs. block time) differ by a few seconds.
-
-Reproduce it (needs a funded testnet wallet; see
-[`docs/DEMO.md`](docs/DEMO.md) "REAL BASE TESTNET x402 DEMO" for every
-step and environment variable):
-
-```bash
-pnpm --filter @x402-treasury/x402-adapter run testnet:check    # reaches x402.org/facilitator, eip155:84532 + exact supported
-pnpm --filter @x402-treasury/x402-adapter run testnet:wallet   # throwaway key -> .env only, prints the public address
-# fund that address with testnet USDC at https://faucet.circle.com (Base Sepolia); no ETH needed
-X402_REAL_PAYTO_ADDRESS=0xYourAddress pnpm --filter @x402-treasury/demo-provider-a run start:real
-X402_ADAPTER_MODE=real pnpm dev:api                            # logs "PAYMENT MODE: REAL BASE TESTNET"
-```
-
-then register an org/agent/session/provider and `POST /payments/intents`.
-Getting this to run required two adapter fixes that the earlier
-"verified-but-not-exercised" state had hidden: `RealX402Adapter` now reads
-the authoritative price from the real `PAYMENT-REQUIRED` header
-(`discoverRequirements` used to throw), and takes the transaction hash from
-the `PAYMENT-RESPONSE` header (it used to return none). Both are covered by
-`packages/x402-adapter/src/real-adapter.test.ts`, which drives the real SDK
-signing path against a local stand-in server with no network access.
+One real payment has been settled on Base Sepolia through the full
+Treasury path (policy evaluation → atomic budget reservation →
+`RealX402Adapter` → x402.org facilitator → ledger capture):
+[tx 0x1b5636aa…e3a560](https://sepolia.basescan.org/tx/0x1b5636aa3c8cecbac39851ce9bb71f2d116f15da992a4997fe6bfeb7c4e3a560),
+$0.001 testnet USDC, on-chain status Success. The full run record
+(balances before/after, intent state trail) and the reproduction steps
+are in [`docs/DEMO.md`](docs/DEMO.md#recorded-run-2026-09-26).
 
 ## Budget hierarchy
 
@@ -284,7 +233,7 @@ Two adapters implement one `PaymentRail` interface
   refuses to start in that mode without both `X402_FACILITATOR_URL` and
   `X402_PAYER_PRIVATE_KEY`). Exercised manually only — one real Base
   Sepolia settlement has been completed through it (see
-  [REAL BASE TESTNET x402 DEMO](#real-base-testnet-x402-demo) above for the
+  [Real Base Sepolia testnet run](#real-base-sepolia-testnet-run) above for the
   transaction hash and explorer link); **CI never runs this path** (its
   header parsing is unit-tested against a local stand-in server instead)
   and this README does not claim otherwise.
