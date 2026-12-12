@@ -34,7 +34,7 @@ const CreatePolicySchema = z.object({
   scope: z.enum(['ORG', 'AGENT']),
   agentId: z.string().uuid().optional(),
   ruleType: z.string().min(1),
-  params: z.record(z.unknown()),
+  params: z.record(z.string(), z.unknown()),
   enabled: z.boolean().default(true),
 });
 
