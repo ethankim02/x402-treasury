@@ -12,7 +12,7 @@
     "@x402-treasury/x402-adapter": "workspace:*"
   },
   "devDependencies": {
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }
